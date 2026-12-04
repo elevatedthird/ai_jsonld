@@ -1,0 +1,13 @@
+ai_jsonld.generate_jsonld:
+  path: '/ajax/ai_jsonld/{node}/generate'
+  defaults:
+    _title: ''
+    _controller: '\Drupal\ai_jsonld\Controller\GenerateJsonLdController::generate'
+  methods: [GET]
+  requirements:
+    _permission: 'access content'
+    node: \d+
+  options:
+    parameters:
+      node:
+        type: entity:node

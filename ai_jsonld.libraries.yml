@@ -1,0 +1,9 @@
+ai_jsonld_admin:
+  version: 1.0
+  js:
+    js/jsonldfetcher.js: {}
+  css:
+    theme:
+      css/ai_jsonld.css: {}
+  dependencies:
+    - core/once

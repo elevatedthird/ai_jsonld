@@ -1,0 +1,23 @@
+<?php
+
+use Drupal\Component\Serialization\Json;
+
+/**
+ * Implements hook_preprocess_node().
+ */
+function ai_jsonld_preprocess_node(&$variables) {
+  $node = $variables['node'];
+  if ($node->hasField('field_test') && !$node->get('field_test')->isEmpty()) {
+    $json_ld = $node->get('field_test')->getvalue();
+    $variables['#attached']['html_head'][] = [
+      [
+        '#tag' => 'script',
+        '#attributes' => [
+          'type' => 'application/ld+json',
+        ],
+        '#value' => $json_ld[0]['json_ld'],
+      ],
+      'ai_jsonld',
+    ];
+  }
+}

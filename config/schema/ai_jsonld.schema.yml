@@ -1,0 +1,7 @@
+field.value.ai_jsonld:
+  type: mapping
+  label: 'Default value'
+  mapping:
+    json_ld:
+      type: string
+      label: 'JSON-LD'

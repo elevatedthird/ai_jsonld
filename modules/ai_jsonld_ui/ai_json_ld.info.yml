@@ -1,0 +1,8 @@
+name: AI JSON LD UI
+type: module
+description: 'Provides a visual knowledge graph for AI-generated JSON-LD.'
+core_version_requirement: ^10.5 || ^11
+dependencies:
+  - ai:ai
+  - ai_jsonld:ai_jsonld
+package: SEO
