@@ -1,0 +1,13 @@
+{
+  "name": "elevatedthird/ai_jsonld",
+  "type": "drupal-module",
+  "description": "AI powered JSON-LD generation and visualization.",
+  "keywords": ["Drupal"],
+  "license": "GPL-2.0+",
+  "homepage": "https://github.com/elevatedthird/ai_jsonld",
+  "minimum-stability": "stable",
+  "require": {
+    "drupal/core": "^10.5 || ^11",
+    "drush/drush": ">= 12.0"
+  }
+}
