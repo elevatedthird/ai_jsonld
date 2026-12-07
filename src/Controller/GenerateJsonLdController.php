@@ -2,158 +2,105 @@
 
 namespace Drupal\ai_jsonld\Controller;
 
-use Drupal\Core\Config\ConfigFactoryInterface;
+use Drupal\ai_jsonld\AiJsonldSchemaStorage;
+use Drupal\ai_jsonld\JsonLdGenerator;
 use Drupal\Core\Controller\ControllerBase;
-use Drupal\Core\Logger\LoggerChannelFactoryInterface;
-use Drupal\Core\Url;
-use Drupal\node\NodeInterface;
-use Drupal\path_alias\AliasManagerInterface;
-use Drupal\ai\AiProviderPluginManager;
-use Drupal\ai\OperationType\Chat\ChatInput;
-use Drupal\ai\OperationType\Chat\ChatMessage;
+use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\Core\Entity\EntityInterface;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
- * Main class that generates JSON-LD using AI.
+ * AJAX endpoints for the edit form's JSON-LD panel.
  */
 class GenerateJsonLdController extends ControllerBase {
 
-  /**
-   * Stores error messages.
-   *
-   * @var array
-   */
-  private $errors = [];
-
-  /**
-   * Stores Drupal logger.
-   *
-   * @var \Psr\Log\LoggerInterface
-   */
-  private $logger;
-
-  /**
-   * Stores Drupal configuration.
-   *
-   * @var \Drupal\Core\Config\ImmutableConfig
-   */
-  private $config;
-
-  /**
-   * Config factory.
-   *
-   * @var \Drupal\Core\Config\ConfigFactoryInterface
-   */
-  protected $configFactory;
-
-  /**
-   * Logger factory.
-   *
-   * @var \Drupal\Core\Logger\LoggerChannelFactoryInterface
-   */
-  protected $loggerFactory;
-
-  /**
-   * AI Provider Manager service.
-   *
-   * @var \Drupal\ai\AiProviderPluginManager
-   */
-  protected $aiProviderManager;
-
-  /**
-   * Alias manager service.
-   *
-   * @var \Drupal\path_alias\AliasManagerInterface
-   */
-  protected $aliasManager;
-
-  /**
-   * Schema type discovery service.
-   *
-   * @var \Drupal\schema_metatag_ai\SchemaTypeDiscoveryService
-   */
-  protected $schemaDiscovery;
-
-  /**
-   * GenerateSchemaMetatag constructor.
-   *
-   * @param \Drupal\Core\Config\ConfigFactoryInterface $config_factory
-   *   The config factory.
-   * @param \Drupal\Core\Logger\LoggerChannelFactoryInterface $logger_factory
-   *   The logger factory.
-   * @param \Drupal\ai\AiProviderPluginManager $ai_provider_manager
-   *   The AI provider manager service.
-   */
-  public function __construct(LoggerChannelFactoryInterface $logger_factory, AiProviderPluginManager $ai_provider_manager) {
-    $this->loggerFactory = $logger_factory;
-    $this->aiProviderManager = $ai_provider_manager;
-    $this->logger = $logger_factory->get('ai_jsonld');
-  }
+  public function __construct(
+    protected LoggerInterface $logger,
+    protected JsonLdGenerator $generator,
+  ) {}
 
   /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container) {
     return new static(
-      $container->get('logger.factory'),
-      $container->get('ai.provider')
+      $container->get('logger.channel.ai_jsonld'),
+      $container->get('ai_jsonld.generator'),
     );
   }
 
   /**
-   * Generate JSON-LD data using AI.
+   * Generates a draft. Skips the AI call when content is unchanged.
    */
-  public function generate(NodeInterface $node): JsonResponse {
-    // dump($node); die;
-
+  public function generate(Request $request, EntityInterface $entity): JsonResponse {
+    $entity = $this->contentEntity($entity);
+    $langcode = $this->langcode($request, $entity);
     try {
-      $prompt = 'https://www.internationalpaper.com/recycling';
-      
-      // Create AI chat input
-      $messages = new ChatInput([
-        new ChatMessage('user', $prompt),
+      $template_id = $request->request->has('template') ? (string) $request->request->get('template') : NULL;
+      [$schema, $generated] = $this->generator->generate($entity, $langcode, (bool) $request->request->get('force'), $template_id);
+      return new JsonResponse([
+        'generated' => $generated,
+        'draft' => $schema->getDraft(),
+        'status' => (string) $schema->getStatusLabel(),
+        'message' => (string) ($generated
+          ? $this->t('Draft generated. Review it, then approve to publish.')
+          : $this->t('Content has not changed since the last generation.')),
       ]);
-      // Set a system message.
-      $messages->setSystemPrompt('You are an AEO analyst focused on generating accurate JSON-LD data. You will be given a url to analyze. Only respond with the JSON-LD data without any additional text or explanations. Ensure the output is valid JSON-LD and adheres to schema.org standards. If you cannot generate valid JSON-LD, respond with an empty JSON object {}.');
-      
-      // Get AI provider settings for Chat operation.
-      $chat_provider = $this->aiProviderManager->getSetProvider('chat');
-      $ai_provider = $chat_provider['provider_id']->getPluginDefinition();
-      $ai_provider = $ai_provider['id'];
-      $ai_model = $chat_provider['model_id'];
-      
-      // Use the AI service to generate schema data
-      // dump($ai_provider, $ai_model); die;
-      $provider = $this->aiProviderManager->createInstance($ai_provider);
-      $response = $provider->chat($messages, $ai_model);
-
-      if (!$response) {
-        $this->errors[] = 'Failed to get response from AI service.';
-        return NULL;
-      }
-
-      $generated_data = $response->getNormalized();
-
-      if (!$generated_data) {
-        $this->errors[] = 'Failed to parse AI response.';
-        return NULL;
-      }
-
-      $text = $generated_data->getText();
-      // Extract any text between ```json and ``` if it exists, otherwise use the full response text
-      if (preg_match('/```json\s*(.*?)\s*```/s', $text, $matches)) {
-        $json_text = $matches[1];
-      } else {
-        $json_text = $text;
-      }
-      return new JsonResponse(['data' => $json_text], 200, ['Content-Type' => 'application/json']);
-
-    } catch (\Exception $e) {
-      $this->errors[] = 'Error generating schema data: ' . $e->getMessage();
-      $this->logger->error('Schema metatag AI generation failed: @error', ['@error' => $e->getMessage()]);
-      return new JsonResponse(['data' => 'Error, please check logs for details.'], 500, ['Content-Type' => 'application/json']);
     }
+    catch (\InvalidArgumentException $e) {
+      return new JsonResponse(['message' => $e->getMessage()], 422);
+    }
+    catch (\Throwable $e) {
+      $this->logger->error('JSON-LD generation failed for @type @id: @error', [
+        '@type' => $entity->getEntityTypeId(),
+        '@id' => $entity->id(),
+        '@error' => $e->getMessage(),
+      ]);
+      return new JsonResponse(['message' => (string) $this->t('Generation failed. Check the logs for details.')], 500);
+    }
+  }
+
+  /**
+   * Publishes the submitted JSON-LD.
+   */
+  public function approve(Request $request, EntityInterface $entity): JsonResponse {
+    $entity = $this->contentEntity($entity);
+    $storage = $this->entityTypeManager()->getStorage('ai_jsonld_schema');
+    assert($storage instanceof AiJsonldSchemaStorage);
+    $schema = $storage->loadOrCreateForEntity($entity, $this->langcode($request, $entity));
+    try {
+      $this->generator->approve($schema, (string) $request->request->get('json'), $this->currentUser());
+    }
+    catch (\InvalidArgumentException $e) {
+      return new JsonResponse(['message' => $e->getMessage()], 422);
+    }
+    return new JsonResponse([
+      'approved' => $schema->getJsonLd(),
+      'status' => (string) $schema->getStatusLabel(),
+      'message' => (string) $this->t('JSON-LD approved and published.'),
+    ]);
+  }
+
+  /**
+   * Ensures the route entity is a content entity.
+   */
+  protected function contentEntity(EntityInterface $entity): ContentEntityInterface {
+    if (!$entity instanceof ContentEntityInterface) {
+      throw new NotFoundHttpException();
+    }
+    return $entity;
+  }
+
+  /**
+   * Returns the requested langcode if the entity has that translation.
+   */
+  protected function langcode(Request $request, ContentEntityInterface $entity): string {
+    $langcode = (string) $request->request->get('langcode', '');
+    return $langcode !== '' && $entity->hasTranslation($langcode) ? $langcode : $entity->language()->getId();
   }
 
 }

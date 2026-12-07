@@ -10,3 +10,18 @@ textarea.ai-jsonld-textarea {
   white-space: pre-wrap;
   word-break: break-all;
 }
+.ai-jsonld__status {
+  font-weight: 600;
+}
+
+.ai-jsonld__message:empty {
+  display: none;
+}
+
+.ai-jsonld__message {
+  margin-block: 0.5em;
+}
+
+.ai-jsonld__live {
+  background: #f5f5f5;
+}

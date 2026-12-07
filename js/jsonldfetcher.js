@@ -1,37 +1,68 @@
-Drupal.behaviors.jsonLdFetcher = {
-  attach(context) {
-    const [generateButton] = once('json-ld', 'input.ai-generate-jsonld-button', context);
-    if (generateButton) {
-      generateButton.addEventListener('click', function (e) {
-        e.preventDefault();
-        // Get the node id from the URL.
-        const nodeId = window.location.href.match(/\d+/);
-        if (nodeId && nodeId.length) {
-          // Disable the button to prevent multiple clicks.
-          this.disabled = true;
-          // Fetch the JSON-LD data from the server.
-          fetch(`/ajax/ai_jsonld/${nodeId[0]}/generate`)
-            .then(response => response.json())
-            .then(data => {
-              // Display the JSON-LD data in a textarea.
-              const textarea = document.querySelector('textarea.ai-jsonld-textarea');
-              if (textarea) {
-                textarea.value = JSON.stringify(JSON.parse(data.data), null, 2);
-              } else {
-                console.error('Textarea for JSON-LD data not found.');
-              }
-            })
-            .catch(error => {
-              console.error('Failed to fetch JSON-LD data:', error);
-            })
-            .finally(() => {
-              // Re-enable the button after the fetch is complete.
-              this.disabled = false;
+((Drupal, once) => {
+  Drupal.behaviors.aiJsonld = {
+    attach(context) {
+      once('ai-jsonld', '.ai-jsonld', context).forEach((wrapper) => {
+        const { generateUrl, approveUrl, langcode } = wrapper.dataset;
+        const draft = wrapper.querySelector('.ai-jsonld__draft');
+        const live = wrapper.querySelector('.ai-jsonld__live');
+        const status = wrapper.querySelector('.ai-jsonld__status');
+        const message = wrapper.querySelector('.ai-jsonld__message');
+        const buttons = wrapper.querySelectorAll('button');
+        const template = wrapper.querySelector('.ai-jsonld__template');
+        const generateParams = (extra) => (template ? { template: template.value, ...extra } : extra);
+
+        const post = async (url, params) => {
+          buttons.forEach((button) => { button.disabled = true; });
+          message.textContent = Drupal.t('Working…');
+          try {
+            const response = await fetch(url, {
+              method: 'POST',
+              body: new URLSearchParams({ langcode: langcode || '', ...params }),
             });
-        } else {
-          console.error('Node ID not found in URL.');
+            const data = await response.json();
+            message.textContent = data.message || '';
+            if (data.status) {
+              status.textContent = Drupal.t('Status: @status', { '@status': data.status });
+            }
+            return response.ok ? data : null;
+          }
+          catch (error) {
+            message.textContent = Drupal.t('Request failed.');
+            return null;
+          }
+          finally {
+            buttons.forEach((button) => { button.disabled = false; });
+          }
+        };
+
+        const generate = wrapper.querySelector('.ai-jsonld__generate');
+        if (generate && generateUrl) {
+          generate.addEventListener('click', async () => {
+            let data = await post(generateUrl, generateParams({}));
+            if (data && !data.generated && window.confirm(Drupal.t('The page and template have not changed since the last generation. Generate anyway? This uses AI tokens.'))) {
+              data = await post(generateUrl, generateParams({ force: '1' }));
+            }
+            if (data && data.draft) {
+              draft.value = data.draft;
+            }
+          });
+        }
+
+        const approve = wrapper.querySelector('.ai-jsonld__approve');
+        if (approve && approveUrl) {
+          approve.addEventListener('click', async () => {
+            if (!draft.value.trim()) {
+              message.textContent = Drupal.t('There is no draft to approve.');
+              return;
+            }
+            const data = await post(approveUrl, { json: draft.value });
+            if (data) {
+              live.value = data.approved;
+              draft.value = '';
+            }
+          });
         }
       });
-    }
-  },
-};
+    },
+  };
+})(Drupal, once);

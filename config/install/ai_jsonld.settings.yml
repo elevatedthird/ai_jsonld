@@ -1,0 +1,18 @@
+enabled_bundles: {  }
+check_limit: 50
+sweep_limit: 20
+time_limit: 60
+ignored_tags:
+  - '*_list'
+  - '*_list:*'
+  - 'config:*'
+  - rendered
+  - http_response
+  - library_info
+  - route_match
+  - 4xx-response
+  - local_task
+  - theme_registry
+  - entity_types
+  - entity_bundles
+  - entity_field_info

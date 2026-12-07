@@ -1,0 +1,10 @@
+langcode: en
+status: true
+dependencies:
+  module:
+    - ai_jsonld
+id: ai_jsonld_approve_draft
+label: 'Approve JSON-LD draft'
+type: ai_jsonld_schema
+plugin: ai_jsonld_approve_draft
+configuration: {  }

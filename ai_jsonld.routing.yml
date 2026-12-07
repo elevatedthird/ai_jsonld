@@ -1,13 +1,35 @@
-ai_jsonld.generate_jsonld:
-  path: '/ajax/ai_jsonld/{node}/generate'
+ai_jsonld.generate:
+  path: '/ajax/ai_jsonld/{entity_type_id}/{entity}/generate'
   defaults:
-    _title: ''
     _controller: '\Drupal\ai_jsonld\Controller\GenerateJsonLdController::generate'
-  methods: [GET]
+  methods: [POST]
   requirements:
-    _permission: 'access content'
-    node: \d+
+    _entity_access: 'entity.update'
+    _permission: 'generate ai jsonld'
+    _csrf_token: 'TRUE'
   options:
     parameters:
-      node:
-        type: entity:node
+      entity:
+        type: 'entity:{entity_type_id}'
+
+ai_jsonld.approve:
+  path: '/ajax/ai_jsonld/{entity_type_id}/{entity}/approve'
+  defaults:
+    _controller: '\Drupal\ai_jsonld\Controller\GenerateJsonLdController::approve'
+  methods: [POST]
+  requirements:
+    _entity_access: 'entity.update'
+    _permission: 'approve ai jsonld'
+    _csrf_token: 'TRUE'
+  options:
+    parameters:
+      entity:
+        type: 'entity:{entity_type_id}'
+
+ai_jsonld.settings:
+  path: '/admin/config/search/ai-jsonld'
+  defaults:
+    _form: '\Drupal\ai_jsonld\Form\SettingsForm'
+    _title: 'AI JSON-LD'
+  requirements:
+    _permission: 'administer JSON-LD configuration'

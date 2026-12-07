@@ -1,0 +1,54 @@
+<?php
+
+/**
+ * @file
+ * Install, update and uninstall functions for the AI JSON-LD module.
+ */
+
+/**
+ * Implements hook_schema().
+ */
+function ai_jsonld_schema(): array {
+  $schema['ai_jsonld_tag'] = [
+    'description' => 'Cache tags of the approved render, used to flag JSON-LD for a staleness check.',
+    'fields' => [
+      'schema_id' => [
+        'type' => 'int',
+        'unsigned' => TRUE,
+        'not null' => TRUE,
+        'description' => 'The ai_jsonld_schema ID.',
+      ],
+      'tag' => [
+        'type' => 'varchar_ascii',
+        'length' => 255,
+        'not null' => TRUE,
+        'description' => 'A cache tag.',
+      ],
+    ],
+    'primary key' => ['tag', 'schema_id'],
+    'indexes' => [
+      'schema_id' => ['schema_id'],
+    ],
+  ];
+  return $schema;
+}
+
+/**
+ * Add the template field to JSON-LD schema rows.
+ */
+function ai_jsonld_update_10001(): void {
+  $manager = \Drupal::entityDefinitionUpdateManager();
+  if (!$manager->getFieldStorageDefinition('template', 'ai_jsonld_schema')) {
+    $manager->installFieldStorageDefinition('template', 'ai_jsonld_schema', 'ai_jsonld', \Drupal\ai_jsonld\Entity\AiJsonldSchema::templateFieldDefinition());
+  }
+}
+
+/**
+ * Install the JSON-LD template entity type.
+ */
+function ai_jsonld_update_10002(): void {
+  $manager = \Drupal::entityDefinitionUpdateManager();
+  if (!$manager->getEntityType('ai_jsonld_template')) {
+    $manager->installEntityType(\Drupal::entityTypeManager()->getDefinition('ai_jsonld_template'));
+  }
+}

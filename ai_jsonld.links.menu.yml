@@ -1,0 +1,5 @@
+ai_jsonld.settings:
+  title: 'AI JSON-LD'
+  description: 'Choose which content gets AI-generated JSON-LD and how staleness is checked.'
+  route_name: ai_jsonld.settings
+  parent: system.admin_config_search

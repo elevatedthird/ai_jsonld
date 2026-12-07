@@ -1,0 +1,286 @@
+langcode: en
+status: true
+dependencies:
+  config:
+    - system.action.ai_jsonld_approve_draft
+    - system.action.ai_jsonld_generate_draft
+  module:
+    - ai_jsonld
+    - user
+id: ai_jsonld_schema
+label: 'JSON-LD schemas'
+module: views
+description: 'Review stale and pending AI-generated JSON-LD.'
+tag: ''
+base_table: ai_jsonld_schema
+base_field: id
+display:
+  default:
+    id: default
+    display_title: Default
+    display_plugin: default
+    position: 0
+    display_options:
+      title: JSON-LD
+      fields:
+        ai_jsonld_schema_bulk_form:
+          id: ai_jsonld_schema_bulk_form
+          table: ai_jsonld_schema
+          field: ai_jsonld_schema_bulk_form
+          relationship: none
+          entity_type: ai_jsonld_schema
+          plugin_id: bulk_form
+          label: ''
+          exclude: false
+          action_title: Action
+          include_exclude: exclude
+          selected_actions: {  }
+        target_link:
+          id: target_link
+          table: ai_jsonld_schema
+          field: target_link
+          relationship: none
+          plugin_id: ai_jsonld_target_link
+          label: Page
+          exclude: false
+        target_entity_type:
+          id: target_entity_type
+          table: ai_jsonld_schema
+          field: target_entity_type
+          relationship: none
+          entity_type: ai_jsonld_schema
+          entity_field: target_entity_type
+          plugin_id: field
+          label: Type
+          exclude: false
+          type: string
+          settings:
+            link_to_entity: false
+        langcode:
+          id: langcode
+          table: ai_jsonld_schema
+          field: langcode
+          relationship: none
+          entity_type: ai_jsonld_schema
+          entity_field: langcode
+          plugin_id: field
+          label: Language
+          exclude: false
+          type: language
+          settings:
+            link_to_entity: false
+            native_language: false
+        status_label:
+          id: status_label
+          table: ai_jsonld_schema
+          field: status_label
+          relationship: none
+          plugin_id: ai_jsonld_status
+          label: Status
+          exclude: false
+        generated:
+          id: generated
+          table: ai_jsonld_schema
+          field: generated
+          relationship: none
+          entity_type: ai_jsonld_schema
+          entity_field: generated
+          plugin_id: field
+          label: 'Draft generated'
+          exclude: false
+          type: timestamp
+          settings:
+            date_format: short
+            custom_date_format: ''
+            timezone: ''
+        approved:
+          id: approved
+          table: ai_jsonld_schema
+          field: approved
+          relationship: none
+          entity_type: ai_jsonld_schema
+          entity_field: approved
+          plugin_id: field
+          label: Approved
+          exclude: false
+          type: timestamp
+          settings:
+            date_format: short
+            custom_date_format: ''
+            timezone: ''
+        checked:
+          id: checked
+          table: ai_jsonld_schema
+          field: checked
+          relationship: none
+          entity_type: ai_jsonld_schema
+          entity_field: checked
+          plugin_id: field
+          label: 'Last checked'
+          exclude: false
+          type: timestamp
+          settings:
+            date_format: short
+            custom_date_format: ''
+            timezone: ''
+        output_tokens:
+          id: output_tokens
+          table: ai_jsonld_schema
+          field: output_tokens
+          relationship: none
+          entity_type: ai_jsonld_schema
+          entity_field: output_tokens
+          plugin_id: field
+          label: 'Output tokens'
+          exclude: false
+          type: number_integer
+          settings:
+            thousand_separator: ','
+            prefix_suffix: false
+      filters:
+        stale:
+          id: stale
+          table: ai_jsonld_schema
+          field: stale
+          relationship: none
+          entity_type: ai_jsonld_schema
+          entity_field: stale
+          plugin_id: boolean
+          operator: '='
+          value: All
+          exposed: true
+          expose:
+            operator_id: ''
+            label: Stale
+            identifier: stale
+            remember: false
+            multiple: false
+          accept_null: false
+        has_draft:
+          id: has_draft
+          table: ai_jsonld_schema
+          field: has_draft
+          relationship: none
+          entity_type: ai_jsonld_schema
+          entity_field: has_draft
+          plugin_id: boolean
+          operator: '='
+          value: All
+          exposed: true
+          expose:
+            operator_id: ''
+            label: 'Draft pending'
+            identifier: has_draft
+            remember: false
+            multiple: false
+          accept_null: false
+        target_entity_type:
+          id: target_entity_type
+          table: ai_jsonld_schema
+          field: target_entity_type
+          relationship: none
+          entity_type: ai_jsonld_schema
+          entity_field: target_entity_type
+          plugin_id: string
+          operator: '='
+          value: ''
+          exposed: true
+          expose:
+            operator_id: ''
+            label: 'Entity type'
+            identifier: type
+            remember: false
+            multiple: false
+        langcode:
+          id: langcode
+          table: ai_jsonld_schema
+          field: langcode
+          relationship: none
+          entity_type: ai_jsonld_schema
+          entity_field: langcode
+          plugin_id: language
+          operator: in
+          value: {  }
+          exposed: true
+          expose:
+            operator_id: langcode_op
+            label: Language
+            identifier: langcode
+            remember: false
+            multiple: false
+            reduce: false
+      sorts:
+        id:
+          id: id
+          table: ai_jsonld_schema
+          field: id
+          relationship: none
+          entity_type: ai_jsonld_schema
+          entity_field: id
+          plugin_id: standard
+          order: DESC
+      pager:
+        type: full
+        options:
+          items_per_page: 50
+          offset: 0
+      exposed_form:
+        type: basic
+        options:
+          submit_button: Filter
+          reset_button: true
+          reset_button_label: Reset
+      access:
+        type: perm
+        options:
+          perm: 'approve ai jsonld'
+      cache:
+        type: none
+        options: {  }
+      empty:
+        area_text_custom:
+          id: area_text_custom
+          table: views
+          field: area_text_custom
+          relationship: none
+          plugin_id: text_custom
+          empty: true
+          content: 'No JSON-LD has been generated yet.'
+      query:
+        type: views_query
+        options: {  }
+      style:
+        type: table
+        options:
+          grouping: {  }
+          default: '-1'
+          columns:
+            ai_jsonld_schema_bulk_form: ai_jsonld_schema_bulk_form
+            target_link: target_link
+            target_entity_type: target_entity_type
+            langcode: langcode
+            status_label: status_label
+            generated: generated
+            approved: approved
+            checked: checked
+            output_tokens: output_tokens
+          info: {  }
+          empty_table: true
+      row:
+        type: fields
+      display_extenders: {  }
+  page_1:
+    id: page_1
+    display_title: Page
+    display_plugin: page
+    position: 1
+    display_options:
+      display_extenders: {  }
+      path: admin/content/ai-jsonld
+      menu:
+        type: tab
+        title: JSON-LD
+        description: ''
+        weight: 20
+        menu_name: admin
+        context: ''

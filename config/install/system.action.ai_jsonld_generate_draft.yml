@@ -1,0 +1,10 @@
+langcode: en
+status: true
+dependencies:
+  module:
+    - ai_jsonld
+id: ai_jsonld_generate_draft
+label: 'Generate JSON-LD draft (uses AI tokens)'
+type: ai_jsonld_schema
+plugin: ai_jsonld_generate_draft
+configuration: {  }

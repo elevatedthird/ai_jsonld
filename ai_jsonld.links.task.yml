@@ -1,0 +1,9 @@
+ai_jsonld.settings_tab:
+  title: Settings
+  route_name: ai_jsonld.settings
+  base_route: ai_jsonld.settings
+ai_jsonld.templates_tab:
+  title: Templates
+  route_name: entity.ai_jsonld_template.collection
+  base_route: ai_jsonld.settings
+  weight: 10

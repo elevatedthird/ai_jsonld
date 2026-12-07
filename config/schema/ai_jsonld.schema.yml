@@ -1,7 +1,76 @@
-field.value.ai_jsonld:
-  type: mapping
-  label: 'Default value'
+ai_jsonld.settings:
+  type: config_object
+  label: 'AI JSON-LD settings'
   mapping:
-    json_ld:
-      type: string
-      label: 'JSON-LD'
+    enabled_bundles:
+      type: sequence
+      label: 'Enabled bundles, keyed by entity type'
+      sequence:
+        type: sequence
+        label: 'Bundles'
+        sequence:
+          type: string
+          label: 'Bundle'
+    check_limit:
+      type: integer
+      label: 'Flagged rows checked per cron run'
+    sweep_limit:
+      type: integer
+      label: 'Rows swept per cron run'
+    time_limit:
+      type: integer
+      label: 'Cron time budget in seconds'
+    ignored_tags:
+      type: sequence
+      label: 'Ignored cache tag patterns'
+      sequence:
+        type: string
+        label: 'Pattern'
+
+action.configuration.ai_jsonld_generate_draft:
+  type: action_configuration_default
+  label: 'Generate JSON-LD draft'
+
+action.configuration.ai_jsonld_approve_draft:
+  type: action_configuration_default
+  label: 'Approve JSON-LD draft'
+
+views.field.ai_jsonld_target_link:
+  type: views_field
+  label: 'JSON-LD target link'
+
+views.field.ai_jsonld_status:
+  type: views_field
+  label: 'JSON-LD status'
+
+ai_jsonld.template.*:
+  type: config_entity
+  label: 'JSON-LD template'
+  mapping:
+    id:
+      type: machine_name
+      label: 'ID'
+    label:
+      type: required_label
+      label: 'Label'
+    description:
+      type: text
+      label: 'Description'
+    schema:
+      type: text
+      label: 'JSON-LD template'
+    instructions:
+      type: text
+      label: 'Instructions'
+    bundles:
+      type: sequence
+      label: 'Applies to'
+      sequence:
+        type: string
+        label: 'Bundle key'
+    default_for:
+      type: sequence
+      label: 'Default for'
+      sequence:
+        type: string
+        label: 'Bundle key'

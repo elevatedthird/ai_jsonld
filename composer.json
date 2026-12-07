@@ -7,6 +7,8 @@
   "homepage": "https://github.com/elevatedthird/ai_jsonld",
   "minimum-stability": "stable",
   "require": {
+    "drupal/ai": "^1.0",
+    "drupal/token": "^1.0",
     "drupal/core": "^10.5 || ^11",
     "drush/drush": ">= 12.0"
   }

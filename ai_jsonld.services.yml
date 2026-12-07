@@ -1,0 +1,63 @@
+services:
+  logger.channel.ai_jsonld:
+    parent: logger.channel_base
+    arguments: ['ai_jsonld']
+
+  ai_jsonld.entity_renderer:
+    class: Drupal\ai_jsonld\Render\EntityRenderer
+    arguments:
+      - '@entity_type.manager'
+      - '@renderer'
+      - '@theme.manager'
+      - '@theme.initialization'
+      - '@config.factory'
+      - '@account_switcher'
+  Drupal\ai_jsonld\Render\EntityRendererInterface: '@ai_jsonld.entity_renderer'
+
+  ai_jsonld.content_extractor:
+    class: Drupal\ai_jsonld\Extractor\ContentExtractor
+    arguments:
+      - '@request_stack'
+  Drupal\ai_jsonld\Extractor\ContentExtractorInterface: '@ai_jsonld.content_extractor'
+
+  ai_jsonld.tag_filter:
+    class: Drupal\ai_jsonld\Cache\TagFilter
+    arguments:
+      - !service_closure '@config.factory'
+
+  ai_jsonld.cache_tags_invalidator:
+    class: Drupal\ai_jsonld\Cache\SchemaTagInvalidator
+    arguments:
+      - '@database'
+      - '@ai_jsonld.tag_filter'
+    tags:
+      - { name: cache_tags_invalidator }
+
+  ai_jsonld.generator:
+    class: Drupal\ai_jsonld\JsonLdGenerator
+    arguments:
+      - '@ai_jsonld.entity_renderer'
+      - '@ai_jsonld.content_extractor'
+      - '@ai.provider'
+      - '@entity_type.manager'
+      - '@ai_jsonld.tag_filter'
+      - '@datetime.time'
+      - '@cache_tags.invalidator'
+      - '@ai_jsonld.template_processor'
+      - '@request_stack'
+
+  ai_jsonld.template_processor:
+    class: Drupal\ai_jsonld\Template\TemplateProcessor
+    arguments:
+      - '@token'
+      - '@?token.entity_mapper'
+
+  ai_jsonld.stale_checker:
+    class: Drupal\ai_jsonld\StaleChecker
+    arguments:
+      - '@entity_type.manager'
+      - '@ai_jsonld.generator'
+      - '@database'
+      - '@config.factory'
+      - '@datetime.time'
+      - '@logger.channel.ai_jsonld'

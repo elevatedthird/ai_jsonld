@@ -1,23 +1,211 @@
 <?php
 
-use Drupal\Component\Serialization\Json;
+/**
+ * @file
+ * Hooks for the AI JSON-LD module.
+ */
+
+use Drupal\ai_jsonld\AiJsonldSchemaStorage;
+use Drupal\ai_jsonld\Entity\AiJsonldSchema;
+use Drupal\ai_jsonld\Entity\AiJsonldTemplate;
+use Drupal\Core\Entity\ContentEntityFormInterface;
+use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\Core\Entity\Display\EntityViewDisplayInterface;
+use Drupal\Core\Entity\EntityInterface;
+use Drupal\Core\Form\FormStateInterface;
+use Drupal\Core\Render\Markup;
+use Drupal\Core\Url;
 
 /**
- * Implements hook_preprocess_node().
+ * Whether JSON-LD is enabled for an entity's bundle.
  */
-function ai_jsonld_preprocess_node(&$variables) {
-  $node = $variables['node'];
-  if ($node->hasField('field_test') && !$node->get('field_test')->isEmpty()) {
-    $json_ld = $node->get('field_test')->getvalue();
-    $variables['#attached']['html_head'][] = [
-      [
-        '#tag' => 'script',
-        '#attributes' => [
-          'type' => 'application/ld+json',
-        ],
-        '#value' => $json_ld[0]['json_ld'],
-      ],
-      'ai_jsonld',
+function ai_jsonld_is_enabled(EntityInterface $entity): bool {
+  if (!$entity instanceof ContentEntityInterface || $entity->getEntityTypeId() === 'ai_jsonld_schema') {
+    return FALSE;
+  }
+  $enabled = \Drupal::config('ai_jsonld.settings')->get('enabled_bundles') ?? [];
+  return in_array($entity->bundle(), $enabled[$entity->getEntityTypeId()] ?? [], TRUE);
+}
+
+/**
+ * Returns the schema storage.
+ */
+function ai_jsonld_storage(): AiJsonldSchemaStorage {
+  return \Drupal::entityTypeManager()->getStorage('ai_jsonld_schema');
+}
+
+/**
+ * Implements hook_entity_view().
+ *
+ * Outputs the approved JSON-LD only. Drafts are never output.
+ */
+function ai_jsonld_entity_view(array &$build, EntityInterface $entity, EntityViewDisplayInterface $display, $view_mode): void {
+  if ($view_mode !== 'full' || $entity->isNew() || !ai_jsonld_is_enabled($entity)) {
+    return;
+  }
+  // Approving invalidates this tag, including for a page's first schema.
+  $build['#cache']['tags'][] = AiJsonldSchema::outputCacheTag($entity->getEntityTypeId(), $entity->id());
+
+  $json = ai_jsonld_storage()->loadForEntity($entity)?->getJsonLd() ?? '';
+  if ($json === '') {
+    return;
+  }
+  try {
+    $decoded = json_decode($json, FALSE, 512, JSON_THROW_ON_ERROR);
+  }
+  catch (\JsonException) {
+    return;
+  }
+  $build['#attached']['html_head'][] = [
+    [
+      '#tag' => 'script',
+      '#attributes' => ['type' => 'application/ld+json'],
+      // JSON_HEX_TAG keeps "</script>" in values from closing the tag.
+      '#value' => Markup::create(json_encode($decoded, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)),
+    ],
+    'ai_jsonld',
+  ];
+}
+
+/**
+ * Implements hook_form_alter().
+ *
+ * Adds the JSON-LD review panel to edit forms of enabled bundles.
+ */
+function ai_jsonld_form_alter(array &$form, FormStateInterface $form_state, $form_id): void {
+  $form_object = $form_state->getFormObject();
+  if (!$form_object instanceof ContentEntityFormInterface || !in_array($form_object->getOperation(), ['default', 'edit'], TRUE)) {
+    return;
+  }
+  $entity = $form_object->getEntity();
+  if (!ai_jsonld_is_enabled($entity)) {
+    return;
+  }
+  $account = \Drupal::currentUser();
+  $can_generate = $account->hasPermission('generate ai jsonld');
+  $can_approve = $account->hasPermission('approve ai jsonld');
+  if (!$can_generate && !$can_approve) {
+    return;
+  }
+
+  $form['ai_jsonld'] = [
+    '#type' => 'details',
+    '#title' => t('JSON-LD'),
+    '#group' => isset($form['advanced']) ? 'advanced' : NULL,
+    '#weight' => 50,
+    '#tree' => TRUE,
+  ];
+  if ($entity->isNew()) {
+    $form['ai_jsonld']['new'] = ['#markup' => t('Save this content before generating JSON-LD.')];
+    return;
+  }
+
+  $langcode = $entity->language()->getId();
+  $schema = ai_jsonld_storage()->loadForEntity($entity, $langcode);
+  $templates = AiJsonldTemplate::loadApplicable($entity);
+  $template_id = $schema ? $schema->getTemplateId() : (AiJsonldTemplate::loadDefault($entity)?->id() ?? '');
+  if ($template_id !== '' && !isset($templates[$template_id])) {
+    $template_id = '';
+  }
+  $route_parameters = ['entity_type_id' => $entity->getEntityTypeId(), 'entity' => $entity->id()];
+
+  $form['ai_jsonld'] += [
+    '#attached' => ['library' => ['ai_jsonld/ai_jsonld_admin']],
+    '#attributes' => [
+      'class' => ['ai-jsonld'],
+      'data-langcode' => $langcode,
+      'data-generate-url' => $can_generate ? Url::fromRoute('ai_jsonld.generate', $route_parameters)->toString() : '',
+      'data-approve-url' => $can_approve ? Url::fromRoute('ai_jsonld.approve', $route_parameters)->toString() : '',
+    ],
+    'status' => [
+      '#type' => 'html_tag',
+      '#tag' => 'p',
+      '#value' => t('Status: @status', ['@status' => $schema ? $schema->getStatusLabel() : t('No schema')]),
+      '#attributes' => ['class' => ['ai-jsonld__status']],
+    ],
+    'message' => [
+      '#type' => 'html_tag',
+      '#tag' => 'div',
+      '#value' => '',
+      '#attributes' => ['class' => ['ai-jsonld__message'], 'aria-live' => 'polite'],
+    ],
+    'template' => [
+      '#type' => 'select',
+      '#title' => t('Template'),
+      '#description' => t('Saved with the draft. Bulk generation and staleness checks use it.'),
+      '#options' => ['' => t('- None (AI decides) -')] + array_map(fn($template) => $template->label(), $templates),
+      '#default_value' => $template_id,
+      '#attributes' => ['class' => ['ai-jsonld__template']],
+      '#access' => $can_generate,
+    ],
+    'live' => [
+      '#type' => 'textarea',
+      '#title' => t('Live JSON-LD'),
+      '#description' => t('Output on the page. Changes only when a draft is approved.'),
+      '#value' => $schema?->getJsonLd() ?? '',
+      '#attributes' => ['class' => ['ai-jsonld-textarea', 'ai-jsonld__live'], 'readonly' => 'readonly', 'rows' => 8],
+    ],
+    'draft' => [
+      '#type' => 'textarea',
+      '#title' => t('Draft'),
+      '#description' => t('Generated from the saved page. Edit if needed, then approve.'),
+      '#default_value' => $schema?->getDraft() ?? '',
+      '#placeholder' => '{}',
+      '#attributes' => ['class' => ['ai-jsonld-textarea', 'ai-jsonld__draft'], 'rows' => 10],
+    ],
+    'actions' => ['#type' => 'container'],
+  ];
+  if ($can_generate) {
+    $form['ai_jsonld']['actions']['generate'] = [
+      '#type' => 'html_tag',
+      '#tag' => 'button',
+      '#value' => t('Generate draft'),
+      '#attributes' => ['type' => 'button', 'class' => ['button', 'ai-jsonld__generate']],
     ];
+  }
+  if ($can_approve) {
+    $form['ai_jsonld']['actions']['approve'] = [
+      '#type' => 'html_tag',
+      '#tag' => 'button',
+      '#value' => t('Approve draft'),
+      '#attributes' => ['type' => 'button', 'class' => ['button', 'button--primary', 'ai-jsonld__approve']],
+    ];
+  }
+}
+
+/**
+ * Implements hook_cron().
+ */
+function ai_jsonld_cron(): void {
+  \Drupal::service('ai_jsonld.stale_checker')->run();
+}
+
+/**
+ * Implements hook_entity_delete().
+ */
+function ai_jsonld_entity_delete(EntityInterface $entity): void {
+  if (!$entity instanceof ContentEntityInterface || $entity->getEntityTypeId() === 'ai_jsonld_schema') {
+    return;
+  }
+  $enabled = \Drupal::config('ai_jsonld.settings')->get('enabled_bundles') ?? [];
+  if (!isset($enabled[$entity->getEntityTypeId()])) {
+    return;
+  }
+  $storage = ai_jsonld_storage();
+  if ($schemas = $storage->loadByTarget($entity->getEntityTypeId(), $entity->id())) {
+    $storage->delete($schemas);
+  }
+}
+
+/**
+ * Implements hook_entity_translation_delete().
+ */
+function ai_jsonld_entity_translation_delete(EntityInterface $translation): void {
+  if (!ai_jsonld_is_enabled($translation)) {
+    return;
+  }
+  $storage = ai_jsonld_storage();
+  if ($schemas = $storage->loadByTarget($translation->getEntityTypeId(), $translation->id(), $translation->language()->getId())) {
+    $storage->delete($schemas);
   }
 }

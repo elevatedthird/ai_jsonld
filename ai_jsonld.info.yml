@@ -2,6 +2,8 @@ name: AI JSON LD
 type: module
 description: 'Generate JSON-LD using AI for pages.'
 core_version_requirement: ^10.5 || ^11
+configure: ai_jsonld.settings
 dependencies:
   - ai:ai
+  - token:token
 package: SEO

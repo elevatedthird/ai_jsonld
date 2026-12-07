@@ -1,0 +1,5 @@
+ai_jsonld.template_add:
+  route_name: entity.ai_jsonld_template.add_form
+  title: 'Add template'
+  appears_on:
+    - entity.ai_jsonld_template.collection

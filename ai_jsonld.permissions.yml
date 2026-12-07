@@ -1,0 +1,13 @@
+administer JSON-LD configuration:
+  title: 'Administer JSON-LD configuration'
+  description: 'Allows users to change settings for JSON-LD configuration.'
+  restrict access: true
+generate ai jsonld:
+  title: 'Generate AI JSON-LD drafts'
+  description: 'Send page content to the AI provider to generate JSON-LD drafts. Uses AI tokens.'
+approve ai jsonld:
+  title: 'Approve AI JSON-LD'
+  description: 'Review drafts and publish JSON-LD on pages.'
+administer JSON-LD templates:
+  title: 'Administer JSON-LD templates'
+  description: 'Create, edit and delete the templates the AI fills in.'
